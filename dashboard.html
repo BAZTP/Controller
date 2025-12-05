@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard - Sistema Collections</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+
+<!-- NAVBAR -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="#">Collections</a>
+        <div class="d-flex ms-auto align-items-center text-white">
+            <span id="nav_user" class="me-3"></span>
+            <button id="btn_logout" class="btn btn-outline-light btn-sm">Cerrar sesión</button>
+        </div>
+    </div>
+</nav>
+
+<!-- TOAST CERRAR SESIÓN -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 1100;">
+  <div id="toastLogout" class="toast align-items-center text-bg-warning border-0" role="alert">
+    <div class="d-flex">
+      <div class="toast-body">
+        ¿Deseas cerrar sesión?
+      </div>
+      <button class="btn btn-sm btn-danger me-2" id="btn_confirm_logout">Cerrar</button>
+      <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+
+
+<!-- HERRAMIENTAS -->
+<div class="container mt-3">
+    <div class="card">
+        <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+            <span class="fw-semibold me-2">Herramientas:</span>
+
+            <!-- JSON -->
+            <button class="btn btn-outline-primary btn-sm" onclick="exportarJSON()">📄 Exportar JSON</button>
+            <input type="file" id="importFile" class="d-none"
+                   accept=".json,application/json"
+                   onchange="importarJSON(event)">
+            <button class="btn btn-outline-success btn-sm"
+                    onclick="document.getElementById('importFile').click()">
+                ⬆️ Importar JSON
+            </button>
+
+            <!-- EXCEL -->
+            <button class="btn btn-outline-success btn-sm" onclick="exportarExcel()">📊 Exportar Excel</button>
+            <input type="file" id="importExcel" class="d-none"
+                   accept=".xlsx,.xls"
+                   onchange="importarExcel(event)">
+            <button class="btn btn-outline-warning btn-sm"
+                    onclick="document.getElementById('importExcel').click()">
+                ⬆️ Importar Excel
+            </button>
+
+            <!-- BACKUP (localStorage) -->
+            <button class="btn btn-outline-warning btn-sm" onclick="backupDatos()">🔐 Crear backup</button>
+            <button class="btn btn-outline-danger btn-sm" onclick="restoreDatos()">♻️ Restaurar último</button>
+        </div>
+    </div>
+
+    <!-- Historial Backups (localStorage) -->
+    <div class="card mt-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Historial de backups (localStorage)</span>
+            <small class="text-muted">Solo referencia interna</small>
+        </div>
+        <div class="card-body p-2">
+            <div class="table-responsive" style="max-height: 250px; overflow-y: auto;">
+                <table class="table table-sm table-bordered mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Fecha</th>
+                            <th>Usuarios</th>
+                            <th>Casos</th>
+                            <th>Asignaciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody_backups"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ALERTA -->
+<div class="position-fixed top-0 end-0 p-3" style="z-index:1080;">
+    <div id="alerta" class="alert alert-success alert-dismissible fade" role="alert">
+        <span id="alerta-mensaje"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+</div>
+
+<!-- CONTENIDO PRINCIPAL -->
+<div class="container my-4">
+    <h3 class="mb-4">Dashboard - Sistema de Collections</h3>
+
+    <!-- TABS -->
+    <ul class="nav nav-tabs" id="tabs">
+        <li class="nav-item">
+            <button class="nav-link active" id="tabUsuariosBtn" data-bs-toggle="tab" data-bs-target="#usuarios">
+                Usuarios
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" id="tabCasosBtn" data-bs-toggle="tab" data-bs-target="#casos">
+                Casos
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#asignacion">
+                Asignaciones
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#pagos">
+                Pagos
+            </button>
+        </li>
+        <!-- Auditoría: solo superadmin la verá (auditoria.js la oculta para otros) -->
+        <li class="nav-item" id="nav_auditoria_item">
+            <button class="nav-link" id="tab_auditoria_btn" data-bs-toggle="tab" data-bs-target="#auditoria">
+                Auditoría
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content pt-3">
+
+        <!-- ================= USUARIOS ================= -->
+        <div class="tab-pane fade show active" id="usuarios">
+            <div class="row">
+                <div class="col-md-5">
+                    <div class="card">
+                        <div class="card-header">Gestión de usuarios</div>
+                        <div class="card-body">
+                            <form id="form_usuario">
+                                <input type="hidden" id="u_id">
+
+                                <label class="form-label">Nombre completo</label>
+                                <input type="text" id="u_nombre" class="form-control">
+
+                                <label class="form-label mt-2">Usuario (login)</label>
+                                <input type="text" id="u_username" class="form-control">
+
+                                <label class="form-label mt-2">Contraseña</label>
+                                <input type="password" id="u_password" class="form-control">
+
+                                <label class="form-label mt-2">Correo</label>
+                                <input type="email" id="u_correo" class="form-control">
+
+                                <label class="form-label mt-2">Teléfono</label>
+                                <input type="text" id="u_telefono" class="form-control">
+
+                                <label class="form-label mt-2">Estado</label>
+                                <select id="u_estado" class="form-select">
+                                    <option>Activo</option>
+                                    <option>Inactivo</option>
+                                </select>
+
+                                <label class="form-label mt-2">Rol</label>
+                                <select id="u_rol" class="form-select">
+                                    <option value="superadmin">Super Admin</option>
+                                    <option value="admin">Admin</option>
+                                    <option value="normal">Normal</option>
+                                </select>
+
+                                <div class="d-flex mt-3 gap-2 flex-wrap">
+                                    <button type="button" id="btn_nuevo_usuario" class="btn btn-secondary flex-fill">
+                                        Nuevo
+                                    </button>
+                                    <button type="button" id="btn_guardar_usuario" class="btn btn-primary flex-fill">
+                                        Guardar
+                                    </button>
+                                    <button type="button" id="btn_eliminar_usuario" class="btn btn-danger flex-fill">
+                                        Eliminar
+                                    </button>
+                                </div>
+                                <small class="text-muted d-block mt-2">
+                                    Solo el <strong>SUPER ADMIN</strong> puede crear, editar o eliminar usuarios.
+                                </small>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-7">
+                    <div class="card">
+                        <div class="card-header">Lista de usuarios</div>
+                        <div class="card-body">
+                            <div class="mb-2 d-flex gap-2">
+                                <span class="form-label mb-0">Buscar:</span>
+                                <input type="text" id="buscar_usuario" class="form-control form-control-sm">
+                            </div>
+                            <label class="form-label">Seleccionar usuario:</label>
+                            <select id="select_usuario" class="form-select"></select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= CASOS ================= -->
+        <div class="tab-pane fade" id="casos">
+            <div class="row">
+                <!-- Formulario -->
+                <div class="col-md-5">
+                    <div class="card">
+                        <div class="card-header">Nuevo caso</div>
+                        <div class="card-body">
+                            <form id="form_caso">
+                                <label class="form-label">Nombre</label>
+                                <input type="text" id="c_nombre" class="form-control">
+
+                                <label class="form-label mt-2">Número</label>
+                                <input type="text" id="c_numero" class="form-control">
+
+                                <label class="form-label mt-2">Valor a pagar</label>
+                                <input type="number" id="c_valor" class="form-control">
+
+                                <label class="form-label mt-2">Aplicación</label>
+                                <input type="text" id="c_aplicacion" class="form-control">
+
+                                <label class="form-label mt-2">Producto</label>
+                                <input type="text" id="c_producto" class="form-control">
+
+                                <label class="form-label mt-2">STP</label>
+                                <input type="text" id="c_stp" class="form-control">
+
+                                <label class="form-label mt-2">Fecha</label>
+                                <input type="date" id="c_fecha" class="form-control">
+
+                                <label class="form-label mt-2">Estado</label>
+                                <select id="c_estado" class="form-select">
+                                    <option>Pendiente</option>
+                                    <option>En gestión</option>
+                                    <option>Pagado</option>
+                                    <option>Incobrable</option>
+                                    <option>Disponible</option>
+                                    <option>No disponible</option>
+                                </select>
+
+                                <div class="d-flex mt-3 gap-2">
+                                    <button type="button" id="btn_guardar_caso" class="btn btn-primary w-50">
+                                        Guardar
+                                    </button>
+                                    <button type="button" id="btn_limpiar_caso" class="btn btn-secondary w-50">
+                                        Limpiar
+                                    </button>
+                                </div>
+                                <small class="text-muted d-block mt-2">
+                                    Solo <strong>ADMIN</strong> y <strong>SUPER ADMIN</strong> pueden guardar casos.
+                                </small>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lista + tabla -->
+                <div class="col-md-7">
+                    <div class="card">
+                        <div class="card-header">Casos registrados</div>
+                        <div class="card-body">
+                            <div class="mb-2 d-flex gap-2">
+                                <span class="form-label mb-0">Buscar:</span>
+                                <input type="text" id="buscar_caso" class="form-control form-control-sm">
+                            </div>
+
+                            <label class="form-label">Seleccionar caso (para cargar en el formulario):</label>
+                            <select id="select_caso" class="form-select mb-3"></select>
+
+                            <div class="table-responsive" style="max-height: 300px; overflow-y:auto;">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Nombre</th>
+                                            <th>Número</th>
+                                            <th>Valor</th>
+                                            <th>App</th>
+                                            <th>Producto</th>
+                                            <th>STP</th>
+                                            <th>Fecha</th>
+                                            <th>Estado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbody_casos"></tbody>
+                                </table>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= ASIGNACIONES ================= -->
+        <div class="tab-pane fade" id="asignacion">
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-header">Asignar caso</div>
+                        <div class="card-body">
+                            <label class="form-label">Caso</label>
+                            <select id="select_asig_caso" class="form-select"></select>
+
+                            <label class="form-label mt-2">Usuario</label>
+                            <select id="select_asig_usuario" class="form-select"></select>
+
+                            <label class="form-label mt-2">Prioridad</label>
+                            <select id="asig_prioridad" class="form-select">
+                                <option>Alta</option>
+                                <option>Media</option>
+                                <option>Baja</option>
+                            </select>
+
+                            <button type="button" id="btn_guardar_asig" class="btn btn-primary w-100 mt-3">
+                                Guardar asignación
+                            </button>
+                            <small class="text-muted d-block mt-2">
+                                Solo <strong>ADMIN</strong> y <strong>SUPER ADMIN</strong> pueden asignar casos.
+                            </small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-8">
+                    <div class="card">
+                        <div class="card-header">Casos asignados</div>
+                        <div class="card-body">
+                            <div class="table-responsive" style="max-height: 350px; overflow-y:auto;">
+                                <table class="table table-bordered table-sm align-middle mb-0">
+                                    <thead class="table-dark">
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Cliente</th>
+                                            <th>Cobrador</th>
+                                            <th>Prioridad</th>
+                                            <th>STP</th>
+                                            <th>Estado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbody_asignaciones"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= PAGOS ================= -->
+        <div class="tab-pane fade" id="pagos">
+            <div class="row">
+                <!-- Formulario de pago -->
+                <div class="col-md-6">
+                    <div class="card mb-3">
+                        <div class="card-header">Registro de pagos por cobrador</div>
+                        <div class="card-body">
+                            <div class="mb-2">
+                                <label class="form-label">Cobrador / Usuario</label>
+                                <select id="select_cobrador_pago" class="form-select"></select>
+                            </div>
+
+                            <div class="mb-3">
+                                <span class="fw-semibold">Disponibilidad: </span>
+                                <span id="badge_disponibilidad" class="badge bg-secondary">–</span>
+                                <small id="texto_disponibilidad" class="text-muted d-block mt-1"></small>
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label">Caso asignado</label>
+                                <select id="select_caso_pago" class="form-select"></select>
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label">Nombre / Cliente</label>
+                                <input type="text" id="p_nombre" class="form-control" readonly>
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label">Número</label>
+                                <input type="text" id="p_numero" class="form-control" readonly>
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label">Valor original</label>
+                                <input type="number" id="p_valor" class="form-control" readonly>
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label">Monto pagado</label>
+                                <input type="number" id="p_monto_pago" class="form-control">
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label">Fecha de pago</label>
+                                <input type="date" id="p_fecha_pago" class="form-control">
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label">Nota / Observación</label>
+                                <textarea id="p_nota" class="form-control" rows="2"></textarea>
+                            </div>
+
+                            <button type="button" id="btn_registrar_pago" class="btn btn-success w-100 mt-2">
+                                Registrar pago (actualiza deuda)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabla de pagos -->
+                <div class="col-md-6">
+                    <div class="card mb-3">
+                        <div class="card-header">Pagos registrados</div>
+                        <div class="card-body">
+                            <div class="table-responsive" style="max-height: 260px; overflow-y: auto;">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Fecha</th>
+                                            <th>Cobrador</th>
+                                            <th>Cliente</th>
+                                            <th>Monto</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbody_pagos_registrados"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resumen por cobrador + global -->
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card mb-3">
+                        <div class="card-header">Casos del cobrador seleccionado</div>
+                        <div class="card-body">
+                            <div class="table-responsive" style="max-height: 260px; overflow-y: auto;">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Cliente</th>
+                                            <th>Valor</th>
+                                            <th>Pendiente</th>
+                                            <th>Estado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbody_casos_cobrador"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card mb-3">
+                        <div class="card-header">Resumen general de cobradores</div>
+                        <div class="card-body">
+                            <div class="table-responsive" style="max-height: 260px; overflow-y: auto;">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Cobrador</th>
+                                            <th>Casos asignados</th>
+                                            <th>Total pendiente</th>
+                                            <th>Disponibilidad</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbody_resumen_cobradores"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resumen global -->
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="card mb-3">
+                        <div class="card-header">Resumen global del sistema</div>
+                        <div class="card-body">
+                            <div class="row text-center">
+                                <div class="col-md-4 mb-2">
+                                    <h6>Total valor de casos</h6>
+                                    <div id="global_total_valor" class="fw-bold"></div>
+                                </div>
+                                <div class="col-md-4 mb-2">
+                                    <h6>Total pagado</h6>
+                                    <div id="global_total_pagado" class="fw-bold text-success"></div>
+                                </div>
+                                <div class="col-md-4 mb-2">
+                                    <h6>Total pendiente</h6>
+                                    <div id="global_total_pendiente" class="fw-bold text-danger"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= AUDITORÍA ================= -->
+        <div class="tab-pane fade" id="auditoria">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Historial de acciones por usuario</span>
+                    <small class="text-muted">Visible solo para Super Admin</small>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Filtrar por usuario</label>
+                            <select id="select_aud_usuario" class="form-select">
+                                <option value="">Todos</option>
+                            </select>
+                        </div>
+                        <div class="col-md-8 d-flex align-items-end">
+                            <small class="text-muted">
+                                Se registran acciones como creación/edición de usuarios, casos, asignaciones, etc.
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive" style="max-height: 350px; overflow-y:auto;">
+                        <table class="table table-sm table-bordered align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Fecha / Hora</th>
+                                    <th>Usuario</th>
+                                    <th>Acción</th>
+                                    <th>Detalle</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody_auditoria"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<!-- XLSX para Excel -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<!-- MÓDULOS JS -->
+<script src="utils.js"></script>
+<script src="roles.js"></script>
+<script src="backups.js"></script>
+<script src="json_io.js"></script>
+<script src="excel_io.js"></script>
+<script src="crud.js"></script>
+<script src="payments.js"></script>
+<script src="init.js"></script>
+<script src="auditoria.js"></script>
+
+
+</body>
+</html>

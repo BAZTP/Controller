@@ -1,0 +1,12 @@
+{
+  "name": "collections-electron",
+  "version": "1.0.0",
+  "description": "Sistema de collections con backups en carpeta local",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^32.0.0"
+  }
+}
